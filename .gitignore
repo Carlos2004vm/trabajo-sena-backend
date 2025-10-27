@@ -23,22 +23,28 @@ wheels/
 .installed.cfg
 *.egg
 
+# Logs
+logs/
+*.log
+
 # Environment
 .env
 .env.local
-.env.*.local
+
+# Database
+*.db
+*.sqlite
+
+# Docker
+.dockerignore
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
+*~
+
+# OS
 .DS_Store
-
-# Logs
-*.log
-logs/
-
-# Database
-*.db
-*.sqlite
+Thumbs.db

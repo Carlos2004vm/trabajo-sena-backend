@@ -1,58 +1,89 @@
 """
-Aplicación principal FastAPI con Socket.IO para tiempo real
+Aplicación principal FastAPI para el sistema de gestión de tareas
 """
-import os
-import socketio
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import create_engine
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session
+import os
 from dotenv import load_dotenv
-from app.database import init_db
+
+from app.logging_config import setup_logging
 from app.routes import tasks
 
-# Cargar variables de entorno
 load_dotenv()
 
-# Crear instancia de Socket.IO
-sio = socketio.AsyncServer(
-    async_mode='asgi',
-    cors_allowed_origins=os.getenv("CORS_ORIGINS", "http://localhost:4200").split(","),
-    logger=True,
-    engineio_logger=False
+setup_logging(log_level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "mysql+pymysql://senauser:senapass123@db:3306/sena_tasks"
 )
 
-# Crear aplicación FastAPI
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_recycle=3600,
+    echo=False
+)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
+
 app = FastAPI(
     title="SENA Tasks API",
-    description="API para gestión de tareas con actualización en tiempo real",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc"
+    description="API REST para gestión de tareas del sistema SENA"
 )
 
-# Configurar CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:4200").split(","),
+    allow_origins=["http://localhost:4200", "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Incluir routers
-app.include_router(tasks.router, prefix="/api")
+
+def get_db():
+    """
+    Dependency para obtener sesión de base de datos con cierre automático
+    """
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+        logger.debug("Conexión de base de datos cerrada correctamente")
 
 
 @app.on_event("startup")
 async def startup_event():
-    """Inicializar base de datos al arrancar"""
-    init_db()
-    print("✅ Base de datos inicializada")
-    print("✅ Socket.IO configurado")
+    """Evento ejecutado al iniciar la aplicación"""
+    logger.info("Iniciando aplicación SENA Tasks API...")
+    try:
+        from app.models.task import Task
+        Base.metadata.create_all(bind=engine)
+        logger.info("Tablas de base de datos verificadas/creadas correctamente")
+    except Exception as e:
+        logger.error(f"Error al crear tablas: {str(e)}")
+        raise
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Evento ejecutado al cerrar la aplicación"""
+    logger.info("Cerrando aplicación SENA Tasks API...")
+    engine.dispose()
+    logger.info("Conexiones de base de datos cerradas correctamente")
 
 
 @app.get("/")
 async def root():
-    """Endpoint raíz"""
+    """Endpoint raíz con información de la API"""
     return {
         "message": "SENA Tasks API",
         "version": "1.0.0",
@@ -62,63 +93,24 @@ async def root():
 
 
 @app.get("/health")
-async def health():
-    """Health check"""
-    return {"status": "healthy"}
+async def health_check(db: Session = Depends(get_db)):
+    """Endpoint para verificar estado de la aplicación y conexión a BD"""
+    try:
+        db.execute("SELECT 1")
+        logger.debug("Health check exitoso")
+        return {
+            "status": "healthy",
+            "database": "connected"
+        }
+    except Exception as e:
+        logger.error(f"Health check fallido: {str(e)}")
+        return {
+            "status": "unhealthy",
+            "database": "disconnected",
+            "error": str(e)
+        }
 
 
-# ==============================================================================
-# SOCKET.IO EVENTS
-# ==============================================================================
+app.include_router(tasks.router, prefix="/api", tags=["tasks"])
 
-@sio.event
-async def connect(sid, environ):
-    """Cliente se conecta"""
-    print(f"🔌 Cliente conectado: {sid}")
-    await sio.emit('connected', {'message': 'Conectado al servidor'}, room=sid)
-
-
-@sio.event
-async def disconnect(sid):
-    """Cliente se desconecta"""
-    print(f"🔌 Cliente desconectado: {sid}")
-
-
-@sio.event
-async def task_created(sid, data):
-    """Notificar a todos cuando se crea una tarea"""
-    print(f"📝 Tarea creada: {data}")
-    await sio.emit('task_created', data, skip_sid=sid)
-
-
-@sio.event
-async def task_updated(sid, data):
-    """Notificar a todos cuando se actualiza una tarea"""
-    print(f"✏️ Tarea actualizada: {data}")
-    await sio.emit('task_updated', data, skip_sid=sid)
-
-
-@sio.event
-async def task_deleted(sid, data):
-    """Notificar a todos cuando se elimina una tarea"""
-    print(f"🗑️ Tarea eliminada: {data}")
-    await sio.emit('task_deleted', data, skip_sid=sid)
-
-
-# Combinar FastAPI con Socket.IO
-socket_app = socketio.ASGIApp(
-    socketio_server=sio,
-    other_asgi_app=app,
-    socketio_path='/socket.io'
-)
-
-
-# Exportar la aplicación combinada
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(
-        "app.main:socket_app",
-        host="0.0.0.0",
-        port=int(os.getenv("BACKEND_PORT", 8000)),
-        reload=True
-    )
+logger.info("API configurada correctamente con todos los endpoints")

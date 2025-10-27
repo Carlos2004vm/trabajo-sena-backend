@@ -1,43 +1,60 @@
 """
-Modelo de Tarea para SQLAlchemy
+Modelo de datos para tareas
 """
-from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, Enum
+import logging
+from sqlalchemy import Column, Integer, String, Text, DateTime, Index
 from sqlalchemy.sql import func
-from app.database import Base
-import enum
+from datetime import datetime
 
+from app.main import Base
 
-class PriorityEnum(str, enum.Enum):
-    """Enum para prioridades de tareas"""
-    low = "low"
-    medium = "medium"
-    high = "high"
+logger = logging.getLogger(__name__)
 
 
 class Task(Base):
     """
-    Modelo de Tarea
+    Modelo de tarea para el sistema de gestión
+    
+    Attributes:
+        id: Identificador único autoincremental
+        title: Título de la tarea (máximo 200 caracteres)
+        description: Descripción detallada opcional
+        status: Estado actual (pending, in_progress, completed)
+        priority: Nivel de prioridad (low, medium, high)
+        created_at: Timestamp de creación automático
+        updated_at: Timestamp de última actualización automático
+        due_date: Fecha límite opcional
     """
     __tablename__ = "tasks"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     title = Column(String(200), nullable=False, index=True)
     description = Column(Text, nullable=True)
-    priority = Column(Enum(PriorityEnum), default=PriorityEnum.medium, nullable=False)
-    is_completed = Column(Boolean, default=False, nullable=False)
+    status = Column(String(20), nullable=False, default="pending", index=True)
+    priority = Column(String(10), nullable=False, default="medium")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow, server_default=func.now())
     due_date = Column(DateTime, nullable=True)
-    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index('ix_task_status_priority', 'status', 'priority'),
+    )
+
+    def __repr__(self):
+        return f"<Task(id={self.id}, title='{self.title}', status='{self.status}')>"
 
     def to_dict(self):
-        """Convertir modelo a diccionario"""
+        """Convierte el objeto Task a diccionario"""
         return {
             "id": self.id,
             "title": self.title,
             "description": self.description,
-            "priority": self.priority.value if self.priority else "medium",
-            "is_completed": self.is_completed,
-            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "status": self.status,
+            "priority": self.priority,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+            "due_date": self.due_date.isoformat() if self.due_date else None
         }
+
+
+logger.info("Modelo Task definido correctamente")
