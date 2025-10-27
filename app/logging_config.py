@@ -19,19 +19,32 @@ def setup_logging(log_level=logging.INFO):
     log_format = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     date_format = '%Y-%m-%d %H:%M:%S'
     
-    logging.basicConfig(
-        level=log_level,
-        format=log_format,
-        datefmt=date_format,
-        handlers=[
-            logging.StreamHandler(sys.stdout),
-            logging.FileHandler('logs/app.log', encoding='utf-8'),
-            logging.FileHandler('logs/errors.log', level=logging.ERROR, encoding='utf-8')
-        ]
-    )
+    # Handler para consola
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(log_level)
+    console_handler.setFormatter(logging.Formatter(log_format, date_format))
     
+    # Handler para archivo general
+    file_handler = logging.FileHandler('logs/app.log', encoding='utf-8')
+    file_handler.setLevel(log_level)
+    file_handler.setFormatter(logging.Formatter(log_format, date_format))
+    
+    # Handler para errores
+    error_handler = logging.FileHandler('logs/errors.log', encoding='utf-8')
+    error_handler.setLevel(logging.ERROR)
+    error_handler.setFormatter(logging.Formatter(log_format, date_format))
+    
+    # Configurar root logger
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+    root_logger.addHandler(console_handler)
+    root_logger.addHandler(file_handler)
+    root_logger.addHandler(error_handler)
+    
+    # Configurar loggers de librerías externas
     logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
     logging.getLogger('uvicorn').setLevel(logging.INFO)
+    logging.getLogger('uvicorn.access').setLevel(logging.WARNING)
     
     logger = logging.getLogger(__name__)
     logger.info("Sistema de logging configurado correctamente")

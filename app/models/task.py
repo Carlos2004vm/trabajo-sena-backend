@@ -6,7 +6,7 @@ from sqlalchemy import Column, Integer, String, Text, DateTime, Index
 from sqlalchemy.sql import func
 from datetime import datetime
 
-from app.main import Base
+from app.database import Base
 
 logger = logging.getLogger(__name__)
 

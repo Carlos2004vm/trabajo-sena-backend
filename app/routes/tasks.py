@@ -9,7 +9,7 @@ from sqlalchemy import func
 from pydantic import BaseModel, Field
 from datetime import datetime
 
-from app.main import get_db
+from app.database import get_db
 from app.models.task import Task
 
 logger = logging.getLogger(__name__)
@@ -129,6 +129,53 @@ async def create_task(task: TaskCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="Error al crear tarea")
 
 
+@router.get("/tasks/stats")
+async def get_statistics(db: Session = Depends(get_db)):
+    """
+    Obtiene estadísticas agregadas de tareas
+    
+    Args:
+        db: Sesión de base de datos
+    
+    Returns:
+        Diccionario con métricas de tareas
+    """
+    try:
+        total = db.query(Task).count()
+        completed = db.query(Task).filter(Task.status == "completed").count()
+        pending = db.query(Task).filter(Task.status == "pending").count()
+        in_progress = db.query(Task).filter(Task.status == "in_progress").count()
+        
+        by_priority = db.query(
+            Task.priority,
+            func.count(Task.id)
+        ).group_by(Task.priority).all()
+        
+        priority_stats = {priority: count for priority, count in by_priority}
+        
+        completion_rate = (completed / total * 100) if total > 0 else 0
+        
+        stats = {
+            "total": total,
+            "completed": completed,
+            "pending": pending,
+            "in_progress": in_progress,
+            "completion_rate": round(completion_rate, 2),
+            "by_priority": {
+                "low": priority_stats.get("low", 0),
+                "medium": priority_stats.get("medium", 0),
+                "high": priority_stats.get("high", 0)
+            }
+        }
+        
+        logger.info(f"Estadísticas calculadas: total={total}, completed={completed}")
+        return stats
+    
+    except Exception as e:
+        logger.error(f"Error al obtener estadísticas: {str(e)}")
+        raise HTTPException(status_code=500, detail="Error al obtener estadísticas")
+
+
 @router.get("/tasks/{task_id}", response_model=TaskResponse)
 async def get_task(task_id: int, db: Session = Depends(get_db)):
     """
@@ -238,53 +285,6 @@ async def delete_task(task_id: int, db: Session = Depends(get_db)):
         db.rollback()
         logger.error(f"Error al eliminar tarea {task_id}: {str(e)}")
         raise HTTPException(status_code=500, detail="Error al eliminar tarea")
-
-
-@router.get("/tasks/stats")
-async def get_statistics(db: Session = Depends(get_db)):
-    """
-    Obtiene estadísticas agregadas de tareas
-    
-    Args:
-        db: Sesión de base de datos
-    
-    Returns:
-        Diccionario con métricas de tareas
-    """
-    try:
-        total = db.query(Task).count()
-        completed = db.query(Task).filter(Task.status == "completed").count()
-        pending = db.query(Task).filter(Task.status == "pending").count()
-        in_progress = db.query(Task).filter(Task.status == "in_progress").count()
-        
-        by_priority = db.query(
-            Task.priority,
-            func.count(Task.id)
-        ).group_by(Task.priority).all()
-        
-        priority_stats = {priority: count for priority, count in by_priority}
-        
-        completion_rate = (completed / total * 100) if total > 0 else 0
-        
-        stats = {
-            "total": total,
-            "completed": completed,
-            "pending": pending,
-            "in_progress": in_progress,
-            "completion_rate": round(completion_rate, 2),
-            "by_priority": {
-                "low": priority_stats.get("low", 0),
-                "medium": priority_stats.get("medium", 0),
-                "high": priority_stats.get("high", 0)
-            }
-        }
-        
-        logger.info(f"Estadísticas calculadas: total={total}, completed={completed}")
-        return stats
-    
-    except Exception as e:
-        logger.error(f"Error al obtener estadísticas: {str(e)}")
-        raise HTTPException(status_code=500, detail="Error al obtener estadísticas")
 
 
 logger.info("Router de tareas configurado correctamente")

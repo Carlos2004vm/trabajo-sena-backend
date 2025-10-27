@@ -4,34 +4,14 @@ Aplicación principal FastAPI para el sistema de gestión de tareas
 import logging
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
-import os
-from dotenv import load_dotenv
+from sqlalchemy.orm import Session
 
 from app.logging_config import setup_logging
+from app.database import engine, Base, get_db
 from app.routes import tasks
-
-load_dotenv()
 
 setup_logging(log_level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "mysql+pymysql://senauser:senapass123@db:3306/sena_tasks"
-)
-
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
-    pool_recycle=3600,
-    echo=False
-)
-
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
 
 app = FastAPI(
     title="SENA Tasks API",
@@ -46,18 +26,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def get_db():
-    """
-    Dependency para obtener sesión de base de datos con cierre automático
-    """
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-        logger.debug("Conexión de base de datos cerrada correctamente")
 
 
 @app.on_event("startup")

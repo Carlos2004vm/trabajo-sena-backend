@@ -23,4 +23,4 @@ COPY .env .env
 EXPOSE 8000
 
 # Comando para iniciar la aplicación
-CMD ["uvicorn", "app.main:socket_app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

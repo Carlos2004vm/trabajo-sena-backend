@@ -1,19 +1,22 @@
 """
-Configuración de la base de datos MySQL
+Configuración de base de datos y dependencias
 """
+import logging
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, Session
 from dotenv import load_dotenv
 
-# Cargar variables de entorno
 load_dotenv()
 
-# URL de conexión a la base de datos
-DATABASE_URL = os.getenv("DATABASE_URL", "mysql+pymysql://senauser:senapass123@localhost:3306/sena_tasks")
+logger = logging.getLogger(__name__)
 
-# Crear engine de SQLAlchemy
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "mysql+pymysql://senauser:senapass123@db:3306/sena_tasks"
+)
+
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True,
@@ -21,26 +24,20 @@ engine = create_engine(
     echo=False
 )
 
-# Crear sesión local
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-# Base para los modelos
 Base = declarative_base()
 
 
 def get_db():
     """
-    Dependency para obtener sesión de base de datos
+    Dependency para obtener sesión de base de datos con cierre automático
     """
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+        logger.debug("Conexión de base de datos cerrada correctamente")
 
 
-def init_db():
-    """
-    Inicializar base de datos (crear tablas)
-    """
-    Base.metadata.create_all(bind=engine)
+logger.info("Configuración de base de datos inicializada")
