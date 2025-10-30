@@ -22,3 +22,9 @@ fastapi-cors==0.0.6
 
 # Validaciones y tipos
 email-validator==2.1.0
+
+# Carga masiva xls
+openpyxl==3.1.2
+pandas==2.1.4
+python-multipart==0.0.6
+aiofiles==23.2.1

@@ -1,32 +1,37 @@
 """
-Configuración centralizada del sistema de logging
+Configuración de logging para la aplicación
 """
 import logging
-import sys
-from pathlib import Path
+import os
+from logging.handlers import RotatingFileHandler
+from datetime import datetime
 
-
-def setup_logging(log_level=logging.INFO):
-    """
-    Configura el sistema de logging para toda la aplicación
+def setup_logging():
+    """Configura el sistema de logging de la aplicación"""
     
-    Args:
-        log_level: Nivel de logging (DEBUG, INFO, WARNING, ERROR, CRITICAL)
-    """
-    log_dir = Path('logs')
-    log_dir.mkdir(exist_ok=True)
+    # Crear directorio de logs si no existe
+    os.makedirs('logs', exist_ok=True)
     
+    # Configurar nivel de logging
+    log_level = os.getenv('LOG_LEVEL', 'INFO')
+    
+    # Formato de los logs
     log_format = '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
     date_format = '%Y-%m-%d %H:%M:%S'
     
     # Handler para consola
-    console_handler = logging.StreamHandler(sys.stdout)
-    console_handler.setLevel(log_level)
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.INFO)
     console_handler.setFormatter(logging.Formatter(log_format, date_format))
     
-    # Handler para archivo general
-    file_handler = logging.FileHandler('logs/app.log', encoding='utf-8')
-    file_handler.setLevel(log_level)
+    # Handler para archivo con rotación
+    file_handler = RotatingFileHandler(
+        'logs/app.log',
+        maxBytes=10*1024*1024,  # 10 MB
+        backupCount=5,
+        encoding='utf-8'
+    )
+    file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(logging.Formatter(log_format, date_format))
     
     # Handler para errores
@@ -45,6 +50,10 @@ def setup_logging(log_level=logging.INFO):
     logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
     logging.getLogger('uvicorn').setLevel(logging.INFO)
     logging.getLogger('uvicorn.access').setLevel(logging.WARNING)
-    
-    logger = logging.getLogger(__name__)
-    logger.info("Sistema de logging configurado correctamente")
+
+# Configurar logging al importar el módulo
+setup_logging()
+
+# Exportar logger para uso en otros módulos
+logger = logging.getLogger(__name__)
+logger.info("Sistema de logging configurado correctamente")

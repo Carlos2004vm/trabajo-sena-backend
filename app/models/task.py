@@ -2,9 +2,11 @@
 Modelo de datos para tareas
 """
 import logging
+from typing import Optional
+from datetime import datetime
+from pydantic import BaseModel, Field
 from sqlalchemy import Column, Integer, String, Text, DateTime, Index
 from sqlalchemy.sql import func
-from datetime import datetime
 
 from app.database import Base
 
@@ -57,4 +59,45 @@ class Task(Base):
         }
 
 
-logger.info("Modelo Task definido correctamente")
+# Modelos Pydantic para validación y serialización
+
+class TaskBase(BaseModel):
+    """Modelo base con campos comunes"""
+    title: str = Field(..., min_length=1, max_length=200, description="Título de la tarea")
+    description: Optional[str] = Field(None, description="Descripción detallada")
+    status: str = Field(default="pending", pattern="^(pending|in_progress|completed)$")
+    priority: str = Field(default="medium", pattern="^(low|medium|high)$")
+    due_date: Optional[datetime] = Field(None, description="Fecha límite")
+
+
+class TaskCreate(TaskBase):
+    """Modelo para crear una tarea"""
+    pass
+
+
+class TaskUpdate(BaseModel):
+    """Modelo para actualizar una tarea (todos los campos opcionales)"""
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    description: Optional[str] = None
+    status: Optional[str] = Field(None, pattern="^(pending|in_progress|completed)$")
+    priority: Optional[str] = Field(None, pattern="^(low|medium|high)$")
+    due_date: Optional[datetime] = None
+
+
+class TaskResponse(BaseModel):
+    """Modelo para respuestas de tareas"""
+    id: int
+    title: str
+    description: Optional[str]
+    status: str
+    priority: str
+    created_at: datetime
+    updated_at: datetime
+    due_date: Optional[datetime]
+
+    class Config:
+        from_attributes = True  # Para SQLAlchemy 2.0+
+        orm_mode = True  # Para compatibilidad con versiones anteriores
+
+
+logger.info("Modelo Task y esquemas Pydantic definidos correctamente")

@@ -6,12 +6,11 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from app.logging_config import setup_logging
+from app.logging_config import logger  # Importar logger directamente
 from app.database import engine, Base, get_db
-from app.routes import tasks
+from app.routes import tasks, excel_upload  # AGREGADO: excel_upload
 
-setup_logging(log_level=logging.INFO)
-logger = logging.getLogger(__name__)
+# Ya no necesitamos llamar a setup_logging(), se ejecuta al importar
 
 app = FastAPI(
     title="SENA Tasks API",
@@ -79,6 +78,8 @@ async def health_check(db: Session = Depends(get_db)):
         }
 
 
+# Incluir routers
 app.include_router(tasks.router, prefix="/api", tags=["tasks"])
+app.include_router(excel_upload.router, prefix="/api", tags=["excel"])  # AGREGADO
 
 logger.info("API configurada correctamente con todos los endpoints")
